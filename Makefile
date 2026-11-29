@@ -19,7 +19,7 @@ help:
 	@echo "Gogs Podman Setup - Makefile targets:"
 	@echo ""
 	@echo "  install-deps   - Install required dependencies (ansible, podman)"
-	@echo "  build          - Create and start Gogs container (runs ansible playbook)"
+	@echo "  build          - Create and start Gogs container (detects existing volume, reuses it)"
 	@echo "  quick-build    - Quick setup, skip dependency installation, direct to Python script"
 	@echo "  clean          - Stop and remove Gogs container and volumes"
 	@echo "  start          - Start existing Gogs container"
@@ -54,10 +54,10 @@ install-deps:
 		true; }
 	@echo "Dependencies installed."
 
-# Build (run ansible playbook to create and start Gogs)
+# Build (detect existing volume and create container that works with it)
 build: install-deps
-	@echo "Setting up Gogs using Ansible playbook (with Python fallback)..."
-	@python3 src/python/run_playbook.py
+	@echo "Setting up Gogs container with existing volume detection..."
+	@python3 src/python/create_gogs_container.py
 	@echo "Setup complete. Access Gogs at: http://localhost:3000"
 
 # Quick build (skip dependency installation, direct to Python script)
