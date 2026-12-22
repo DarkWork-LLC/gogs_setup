@@ -3,7 +3,8 @@
 # Usage:
 #   make install-deps  - Install required dependencies (ansible, podman)
 #   make build         - Create and start Gogs container
-#   make clean         - Stop and remove Gogs container and volumes
+#   make clean         - Stop and remove Gogs container (preserve volumes)
+#   make delete-volume - Delete Gogs volumes (only way to remove volumes)
 #   make start         - Start existing Gogs container
 #   make stop          - Stop Gogs container
 #   make restart       - Restart Gogs container
@@ -12,7 +13,7 @@
 #   make volumes       - List Gogs volumes
 #   make lint          - Check for syntax and configuration issues
 
-.PHONY: help install-deps build clean start stop restart status logs volumes lint desktop run-python-scripts run-shell-scripts export import
+.PHONY: help install-deps build clean start stop restart status logs volumes lint desktop run-python-scripts run-shell-scripts export import delete-volume
 
 # Default target
 help:
@@ -21,7 +22,8 @@ help:
 	@echo "  install-deps   - Install required dependencies (ansible, podman)"
 	@echo "  build          - Create and start Gogs container (runs ansible playbook)"
 	@echo "  quick-build    - Quick setup, skip dependency installation, direct to Python script"
-	@echo "  clean          - Stop and remove Gogs container and volumes"
+	@echo "  clean          - Stop and remove Gogs container (preserve volumes)"
+	@echo "  delete-volume  - Delete Gogs volumes (only way to remove volumes)"
 	@echo "  start          - Start existing Gogs container"
 	@echo "  stop           - Stop Gogs container"
 	@echo "  restart        - Restart Gogs container"
@@ -66,23 +68,31 @@ quick-build:
 	@python3 src/python/create_gogs_container.py
 	@echo "Setup complete. Access Gogs at: http://localhost:3000"
 
-# Clean (stop and remove container and volumes)
+# Clean (stop and remove container, preserve volumes)
 clean:
-	@echo "Cleaning up Gogs container and volumes..."
+	@echo "Cleaning up Gogs container..."
 	if command -v podman >/dev/null 2>&1; then \
 		echo "Stopping Gogs container..."; \
 		podman stop gogs 2>/dev/null || true; \
 		echo "Removing Gogs container..."; \
-		podman rm -v gogs 2>/dev/null || true; \
-		echo "Removing Gogs volumes..."; \
-		podman volume rm gogs_data 2>/dev/null || true; \
-		echo "Force removing any remaining volumes..."; \
-		podman volume prune -f 2>/dev/null || true; \
+		podman rm gogs 2>/dev/null || true; \
 	else \
 		echo "Warning: podman not found, skipping container cleanup"; \
 	fi
-	@echo "Cleanup complete."
-
+	@echo "Cleanup complete. Volumes preserved."
+# Delete volumes (the only way to remove existing volumes)
+delete-volume:
+	@echo "Deleting Gogg volumes..."
+	if command -v podman >/dev/null 2>&1; then \
+	\techo "Removing Gogs data volume..." \
+	\tpodman volume rm gogs_data 2>/dev/null || true; \
+	fi
+	\techo "Force removing any remaining volumes..." \
+	\tpodman volume prune -f 2>/dev/null || true; \
+	else \
+	\techo "Warning: podman not found, skipping volume cleanup" \
+	fi \
+	@echo "Volume deletion complete."
 # Start existing container
 start:
 	@echo "Starting Gogs container..."
