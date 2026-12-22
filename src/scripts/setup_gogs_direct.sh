@@ -117,6 +117,10 @@ docker run -d \
     -e SSH_LISTEN_PORT=$SSH_PORT \
     $IMAGE
 
+# Fix /data directory permissions so Gogs (UID 1000) can write config and data
+echo "Fixing /data directory permissions..."
+docker exec gogs chown -R 1000:1000 /data 2>/dev/null || true
+
 # Wait for container to start
 echo "Waiting for Gogs to start..."
 sleep 10

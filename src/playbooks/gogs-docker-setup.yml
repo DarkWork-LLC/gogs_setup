@@ -171,7 +171,7 @@
       ignore_errors: true
 
     - name: Check if container is running after creation
-      shell: "docker ps --filter name={{ gogs_container_name }} --format 'table {{.Names}} {{.Status}}' | grep -q running"
+      shell: "docker ps --filter name={{ gogs_container_name }} --format 'table {{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}' | grep -q running"
       register: container_running
       changed_when: false
       retries: 5
@@ -190,10 +190,18 @@
         seconds: 10
 
     - name: Verify container is running before SSH key generation
-      shell: "docker ps --filter name={{ gogs_container_name }} --format '{{.Status}}' | grep -q 'Up' && echo 'running' || echo 'not running'"
+      shell: "docker ps --filter name={{ gogs_container_name }} --format '{{ '{{' }}.Status{{ '}}' }}' | grep -q 'Up' && echo 'running' || echo 'not running'"
       register: verify_running
       changed_when: false
       failed_when: false
+
+    - name: Fix /data directory permissions for Gogs user (UID 1000)
+      command: docker exec {{ gogs_container_name }} chown -R 1000:1000 /data
+      register: data_chown
+      changed_when: data_chown.rc == 0
+      failed_when: false
+      ignore_errors: true
+      when: verify_running.stdout == 'running'
 
     - name: Generate SSH host keys to fix recurring errors
       command: >
@@ -219,7 +227,7 @@
       ignore_errors: true
 
     - name: Get container status
-      shell: "docker ps --filter name={{ gogs_container_name }} --format '{{.Names}}: {{.Status}}'"
+      shell: "docker ps --filter name={{ gogs_container_name }} --format '{{ '{{' }}.Names{{ '}}' }}: {{ '{{' }}.Status{{ '}}' }}'"
       register: container_status
       changed_when: false
 
@@ -228,7 +236,7 @@
         msg: "Container status: {{ container_status.stdout }}"
 
     - name: Get container IP address
-      shell: "docker inspect {{ gogs_container_name }} --format '{{.NetworkSettings.IPAddress}}'"
+      shell: "docker inspect {{ gogs_container_name }} --format '{{ '{{' }}.NetworkSettings.IPAddress{{ '}}' }}'"
       register: container_ip
       changed_when: false
       failed_when: false

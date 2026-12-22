@@ -103,6 +103,10 @@ podman run -d \
 
 echo "Gogs container created and started!"
 
+# Fix /data directory permissions so Gogs (UID 1000) can write config and data
+echo "Fixing /data directory permissions..."
+podman exec gogs chown -R 1000:1000 /data 2>/dev/null || true
+
 # Wait for container to be ready
 echo "Waiting for Gogs to start..."
 sleep 10

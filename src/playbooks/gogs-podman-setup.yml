@@ -353,6 +353,14 @@
       changed_when: false
       failed_when: false
 
+    - name: Fix /data directory permissions for Gogs user (UID 1000)
+      command: podman exec {{ gogs_container_name }} chown -R 1000:1000 /data
+      register: data_chown
+      changed_when: data_chown.rc == 0
+      failed_when: false
+      ignore_errors: true
+      when: verify_running.stdout == 'running'
+
     - name: Generate SSH host keys to fix recurring errors
       command: >
         podman exec {{ gogs_container_name }} /bin/sh -c '
@@ -386,7 +394,7 @@
         msg: "Container status: {{ container_status.stdout }}"
 
     - name: Get container IP address
-      shell: "podman inspect {{ gogs_container_name }} --format '{{ .NetworkSettings.IPAddress }}'"
+      shell: "podman inspect {{ gogs_container_name }} --format '{{ '{{' }} .NetworkSettings.IPAddress {{ '}}' }}'"
       register: container_ip
       changed_when: false
       failed_when: false

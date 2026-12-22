@@ -25,7 +25,7 @@ def get_config_from_env():
     gogs_image_fallback = os.environ.get('GOGS_IMAGE_FALLBACK', 'docker.io/gogs/gogs:1')
     
     # Network settings
-    gogs_port = os.environ.get('GOGS_PORT', '6009')
+    gogs_port = os.environ.get('GOGS_PORT', '3000')
     gogs_ssh_port = os.environ.get('GOGS_SSH_PORT', '2222')
     
     # Volume settings
@@ -165,12 +165,21 @@ def create_gogs_container():
         # Create app.ini configuration
         app_ini_content = create_app_ini(config)
         config_path = "/tmp/gogs-app.ini"
-        
+
+        # Handle existing file with wrong permissions (e.g., from a previous root run)
         if os.path.exists(config_path):
             try:
                 os.remove(config_path)
-            except Exception:
-                pass
+            except PermissionError:
+                try:
+                    os.chmod(config_path, 0o644)
+                    os.remove(config_path)
+                except Exception:
+                    # Fall back to a unique temp filename if we can't remove the existing file
+                    import tempfile
+                    config_path = os.path.join(
+                        tempfile.gettempdir(), f"gogs-app-{os.getpid()}.ini"
+                    )
 
         with open(config_path, "w") as f:
             f.write(app_ini_content)
@@ -195,7 +204,7 @@ def create_gogs_container():
             "--label", "app=gogs",
             "--label", f"version={config['gogs_port']}",
             "-v", f"{config['gogs_data_volume']}:/data",
-            "-v", f"/tmp/gogs-app.ini:/data/gogs/conf/app.ini",
+            "-v", f"{config_path}:/data/gogs/conf/app.ini",
             "-e", "USER_UID=1000",
             "-e", "USER_GID=1000",
             "-e", "GIT_DISCOVERY=true",
@@ -208,6 +217,12 @@ def create_gogs_container():
 
         # Wait briefly for container initialization
         time.sleep(2)
+
+        # Fix /data directory permissions so Gogs (UID 1000) can write config and data
+        subprocess.run([
+            podman_cmd, "exec", config['container_name'],
+            "chown", "-R", "1000:1000", "/data"
+        ], check=False)
 
         # Generate SSH host keys
         subprocess.run([
